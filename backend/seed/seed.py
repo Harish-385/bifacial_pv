@@ -167,13 +167,11 @@ def parse_outage_summary(path: Path) -> list[dict]:
     return list(grouped.values())
 
 
-def seed_all(data_dir: Path | None = None) -> dict[str, int]:
-    """Create tables if needed and load all CSV/JSON datasets cleanly."""
+def seed_all(data_dir: Path | None = None, *, initial_only: bool = False) -> dict[str, int]:
+    """Load precomputed datasets. In initial-only mode require entirely new tables."""
     data_path = data_dir or resolve_data_dir()
     if not data_path.exists():
         raise FileNotFoundError(f"Data directory not found: {data_path}")
-
-    Base.metadata.create_all(bind=engine)
 
     # 1. measurements (filter June 2019: ts >= 2019-07-01)
     meas_df = pd.read_csv(data_path / "BEST_Row9_.csv", parse_dates=["timestamp"])
@@ -253,12 +251,16 @@ def seed_all(data_dir: Path | None = None) -> dict[str, int]:
     ]
 
     with SessionLocal() as db:
-        db.execute(
-            text(
-                "TRUNCATE TABLE predictions, measurements, model_metrics, "
-                "outage_results, propagation, feature_importance RESTART IDENTITY CASCADE"
+        # Keep table creation and inserts atomic. With checkfirst=False, PostgreSQL
+        # rejects existing tables instead of allowing an accidental second import.
+        Base.metadata.create_all(bind=db.connection(), checkfirst=not initial_only)
+        if not initial_only:
+            db.execute(
+                text(
+                    "TRUNCATE TABLE predictions, measurements, model_metrics, "
+                    "outage_results, propagation, feature_importance RESTART IDENTITY CASCADE"
+                )
             )
-        )
         db.bulk_insert_mappings(Measurement, measurement_rows)
         db.bulk_insert_mappings(Prediction, prediction_rows)
         db.bulk_insert_mappings(ModelMetric, metric_rows)

@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://bifacial-pv.onrender.com/api/:path*"
+    }
+  ]
+}
