@@ -11,6 +11,7 @@ import {
   Group,
   HemisphereLight,
   IcosahedronGeometry,
+  InterleavedBufferAttribute,
   Line,
   LineBasicMaterial,
   LineDashedMaterial,
@@ -38,8 +39,12 @@ import {
   WireframeGeometry,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { clamp01, easeInOut, easeOut, fract, lerp } from "./easing";
+import { D2R, TRACK_LIMIT_DEG, trackingAngle } from "./solar";
 
 /* ------------------------------------------------------------------ */
 /* Public contract                                                      */
@@ -63,23 +68,20 @@ export interface SceneOptions {
 /* Constants: geometry is in metres, roughly to scale                   */
 /* ------------------------------------------------------------------ */
 
-const D2R = Math.PI / 180;
 const PIVOT_Y = 1.55; // torque-tube height
 const ROW_HALF = 3.1; // half length of the module string along the axis
 const ARM_Z = 3.36; // sensor arm at the north end of the torque tube
-const TRACK_LIMIT = 52 * D2R;
-const SITE_LAT = 39.74 * D2R; // NREL Golden, CO
-const SOLAR_NOON_MST = 12.08;
+const TRACK_LIMIT = TRACK_LIMIT_DEG * D2R;
 
-const SUN_CENTER = new Vector3(0, 1.1, -5.2);
-const SUN_RADIUS = 5.1;
+const SUN_CENTER = new Vector3(0, 0.5, -4.4);
+const SUN_RADIUS = 4.0;
 
 const C = {
   sky: 0x0b1222,
-  slab: 0x15213a,
-  slabTop: 0x1b2942,
-  grid: 0x2a3a57,
-  gravel: 0x23324d,
+  slab: 0x18253f,
+  slabTop: 0x24344f,
+  grid: 0x3a4d70,
+  gravel: 0x2c3d5c,
   steel: 0x7d8ca3,
   post: 0x56657c,
   frame: 0xa9b6c8,
@@ -98,33 +100,15 @@ const ONLINE = new Color(C.online);
 const OFFLINE = new Color(C.offline);
 const VIRTUAL = new Color(C.virtual);
 
-const DEFAULT_TARGET = new Vector3(0, 1.15, 0.2);
-const DEFAULT_POLAR = 1.12; // radians from vertical
-const DEFAULT_AZIMUTH = 0.46; // radians from +z toward +x
-const BASE_RADIUS = 12.2;
+/* Camera on the east-north-east side, low enough to see under the modules. */
+const DEFAULT_TARGET = new Vector3(0, 1.2, 0);
+const DEFAULT_POLAR = 1.27; // radians from vertical
+const DEFAULT_AZIMUTH = -0.85; // radians from +z toward +x
+const BASE_RADIUS = 14.2;
 
 /* ------------------------------------------------------------------ */
 /* Sun geometry                                                         */
 /* ------------------------------------------------------------------ */
-
-/** Sun direction as east / north / up components for the site, at local mean time (MST). */
-function sunVector(hour: number, dayOfYear: number) {
-  const decl = 23.44 * D2R * Math.sin((2 * Math.PI * (284 + dayOfYear)) / 365);
-  const h = (hour - SOLAR_NOON_MST) * 15 * D2R;
-  const up = Math.sin(SITE_LAT) * Math.sin(decl) + Math.cos(SITE_LAT) * Math.cos(decl) * Math.cos(h);
-  const east = -Math.cos(decl) * Math.sin(h);
-  const north = Math.sin(decl) * Math.cos(SITE_LAT) - Math.cos(decl) * Math.sin(SITE_LAT) * Math.cos(h);
-  return { east, north, up };
-}
-
-/**
- * Projected rotation angle of a north–south single-axis tracker (positive = facing east).
- * Scene axes: +x = west, +y = up, +z = north (the camera looks roughly south).
- */
-function trackingAngle(hour: number, dayOfYear: number) {
-  const s = sunVector(hour, dayOfYear);
-  return { angle: Math.atan2(s.east, Math.max(1e-3, s.up)), up: s.up };
-}
 
 /** Where the sun is drawn: on an arc behind the row, in the plane the tracker rotates in. */
 function sunDisplayPosition(angle: number, out: Vector3) {
@@ -153,14 +137,14 @@ function cellTexture(kind: "front" | "rear", anisotropy: number): CanvasTexture 
   const cw = (canvas.width - pad * 2 - gap * (cols - 1)) / cols;
   const ch = (canvas.height - pad * 2 - gap * (rows - 1)) / rows;
 
-  g.fillStyle = kind === "front" ? "#0a1429" : "#33476b";
+  g.fillStyle = kind === "front" ? "#0d1a36" : "#41587f";
   g.fillRect(0, 0, canvas.width, canvas.height);
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const x = pad + c * (cw + gap);
       const y = pad + r * (ch + gap);
-      g.fillStyle = kind === "front" ? "#1c3d80" : "#22355c";
+      g.fillStyle = kind === "front" ? "#2452a8" : "#2b4170";
       g.fillRect(x, y, cw, ch);
       g.fillStyle = kind === "front" ? "rgba(147, 176, 222, 0.55)" : "rgba(120, 140, 178, 0.45)";
       for (let b = 1; b <= 3; b++) {
@@ -192,6 +176,24 @@ const PARTICLE_VERT = /* glsl */ `
   }
 `;
 
+const STREAK_VERT = /* glsl */ `
+  attribute float aAlpha;
+  varying float vAlpha;
+  void main() {
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vAlpha = aAlpha;
+  }
+`;
+
+const STREAK_FRAG = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying float vAlpha;
+  void main() {
+    gl_FragColor = vec4(uColor, vAlpha * uOpacity);
+  }
+`;
+
 const PARTICLE_FRAG = /* glsl */ `
   uniform vec3 uColor;
   uniform float uOpacity;
@@ -206,11 +208,15 @@ const PARTICLE_FRAG = /* glsl */ `
 type PathFn = (i: number, t: number, out: Vector3) => void;
 
 class ParticleStream {
-  readonly points: Points;
+  readonly group = new Group();
   readonly material: ShaderMaterial;
   private readonly geom: BufferGeometry;
   private readonly pos: Float32Array;
   private readonly alpha: Float32Array;
+  /* Each particle also draws a short solid tail along its path, so light reads as rays. */
+  private readonly tailGeom: BufferGeometry;
+  private readonly tailPos: Float32Array;
+  private readonly tailAlpha: Float32Array;
   private readonly phase: Float32Array;
   private readonly rate: Float32Array;
   /** Per-particle random parameters, three per particle, read by the path function. */
@@ -223,8 +229,11 @@ class ParticleStream {
     size: number,
     opacity: number,
     private readonly speed: number,
+    private readonly tail: number,
   ) {
     this.pos = new Float32Array(max * 3);
+    this.tailPos = new Float32Array(max * 6);
+    this.tailAlpha = new Float32Array(max * 2);
     this.alpha = new Float32Array(max);
     this.phase = new Float32Array(max);
     this.rate = new Float32Array(max);
@@ -253,8 +262,26 @@ class ParticleStream {
         uScale: { value: 600 },
       },
     });
-    this.points = new Points(this.geom, this.material);
-    this.points.frustumCulled = false;
+    const points = new Points(this.geom, this.material);
+    points.frustumCulled = false;
+
+    this.tailGeom = new BufferGeometry();
+    this.tailGeom.setAttribute("position", new BufferAttribute(this.tailPos, 3));
+    this.tailGeom.setAttribute("aAlpha", new BufferAttribute(this.tailAlpha, 1));
+    this.tailGeom.setDrawRange(0, 0);
+    const tails = new LineSegments(
+      this.tailGeom,
+      new ShaderMaterial({
+        vertexShader: STREAK_VERT,
+        fragmentShader: STREAK_FRAG,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        uniforms: { uColor: { value: new Color(color) }, uOpacity: { value: opacity * 0.55 } },
+      }),
+    );
+    tails.frustumCulled = false;
+    this.group.add(tails, points);
   }
 
   setScale(scale: number) {
@@ -266,14 +293,32 @@ class ParticleStream {
     for (let i = 0; i < n; i++) {
       const t = fract(time * this.speed * this.rate[i] + this.phase[i]);
       path(i, t, this.tmp);
-      this.pos[i * 3] = this.tmp.x;
-      this.pos[i * 3 + 1] = this.tmp.y;
-      this.pos[i * 3 + 2] = this.tmp.z;
-      this.alpha[i] = Math.min(1, t / 0.16) * Math.min(1, (1 - t) / 0.1);
+      const x = this.tmp.x;
+      const y = this.tmp.y;
+      const z = this.tmp.z;
+      this.pos[i * 3] = x;
+      this.pos[i * 3 + 1] = y;
+      this.pos[i * 3 + 2] = z;
+      const a = Math.min(1, t / 0.16) * Math.min(1, (1 - t) / 0.1);
+      this.alpha[i] = a;
+
+      path(i, Math.max(0, t - this.tail), this.tmp);
+      const o = i * 6;
+      this.tailPos[o] = this.tmp.x;
+      this.tailPos[o + 1] = this.tmp.y;
+      this.tailPos[o + 2] = this.tmp.z;
+      this.tailPos[o + 3] = x;
+      this.tailPos[o + 4] = y;
+      this.tailPos[o + 5] = z;
+      this.tailAlpha[i * 2] = a;
+      this.tailAlpha[i * 2 + 1] = a;
     }
     this.geom.setDrawRange(0, n);
+    this.tailGeom.setDrawRange(0, n * 2);
     (this.geom.getAttribute("position") as BufferAttribute).needsUpdate = true;
     (this.geom.getAttribute("aAlpha") as BufferAttribute).needsUpdate = true;
+    (this.tailGeom.getAttribute("position") as BufferAttribute).needsUpdate = true;
+    (this.tailGeom.getAttribute("aAlpha") as BufferAttribute).needsUpdate = true;
   }
 }
 
@@ -297,10 +342,11 @@ const LINK_SEGMENTS = 36;
 
 class DataLink {
   readonly group = new Group();
-  private readonly geom = new BufferGeometry();
+  private readonly geom = new LineSegmentsGeometry();
   private readonly pos = new Float32Array(LINK_SEGMENTS * 2 * 3);
-  private readonly line: LineSegments;
-  private readonly lineMaterial: LineBasicMaterial | LineDashedMaterial;
+  private readonly line: LineSegments2;
+  private readonly lineMaterial: LineMaterial;
+  private distancesReady = false;
   private readonly packetMaterial: MeshBasicMaterial;
   private readonly packets: Mesh[] = [];
   private readonly curve = new QuadraticBezierCurve3(new Vector3(), new Vector3(), new Vector3());
@@ -309,11 +355,18 @@ class DataLink {
   readonly midpoint = new Vector3();
 
   constructor(readonly spec: LinkSpec, packetGeometry: BufferGeometry) {
-    this.geom.setAttribute("position", new BufferAttribute(this.pos, 3));
-    this.lineMaterial = spec.broken
-      ? new LineDashedMaterial({ color: spec.color, dashSize: 0.14, gapSize: 0.1, transparent: true })
-      : new LineBasicMaterial({ color: spec.color, transparent: true });
-    this.line = new LineSegments(this.geom, this.lineMaterial);
+    // Fat lines (px width). setPositions keeps a reference to `pos`, so frames update it in place.
+    this.geom.setPositions(this.pos);
+    this.lineMaterial = new LineMaterial({
+      color: spec.color,
+      linewidth: spec.broken ? 1.75 : 2,
+      transparent: true,
+      depthWrite: false,
+      dashed: !!spec.broken,
+      dashSize: 0.13,
+      gapSize: 0.09,
+    });
+    this.line = new LineSegments2(this.geom, this.lineMaterial);
     this.line.frustumCulled = false;
     this.group.add(this.line);
 
@@ -356,8 +409,12 @@ class DataLink {
       this.pos[o + 4] = q.y;
       this.pos[o + 5] = q.z;
     }
-    (this.geom.getAttribute("position") as BufferAttribute).needsUpdate = true;
-    if (this.spec.broken) this.line.computeLineDistances();
+    (this.geom.getAttribute("instanceStart") as InterleavedBufferAttribute).data.needsUpdate = true;
+    if (this.spec.broken && !this.distancesReady) {
+      // Dash phase only needs approximate distances; computing once avoids reallocating each frame.
+      this.line.computeLineDistances();
+      this.distancesReady = true;
+    }
 
     this.lineMaterial.opacity = opacity * 0.9;
     this.packetMaterial.opacity = opacity;
@@ -372,9 +429,14 @@ class DataLink {
 /* Labels (HTML, rendered by CSS2DRenderer)                             */
 /* ------------------------------------------------------------------ */
 
-function makeLabel(text: string, tone: string): { obj: CSS2DObject; el: HTMLDivElement; text: HTMLSpanElement } {
+function makeLabel(
+  kind: string,
+  text: string,
+  tone: string,
+): { obj: CSS2DObject; el: HTMLDivElement; text: HTMLSpanElement } {
   const el = document.createElement("div");
   el.className = "s3d-label";
+  el.dataset.kind = kind;
   el.dataset.tone = tone;
   const dot = document.createElement("span");
   dot.className = "s3d-dot";
@@ -465,8 +527,8 @@ export class BifacialScene {
   private readonly v1 = new Vector3();
   private readonly v2 = new Vector3();
 
-  private readonly metPoint = new Vector3(-3.55, 1.38, 2.3);
-  private readonly loggerPoint = new Vector3(3.55, 1.12, 2.3);
+  private readonly metPoint = new Vector3(-3.6, 1.38, -2.2);
+  private readonly loggerPoint = new Vector3(-3.7, 1.12, 2.6);
 
   constructor(private readonly container: HTMLElement, opts: SceneOptions) {
     this.getFrame = opts.getFrame;
@@ -501,17 +563,17 @@ export class BifacialScene {
     this.controls.enableZoom = false;
     this.controls.enablePan = false;
     this.controls.rotateSpeed = 0.55;
-    this.controls.minPolarAngle = 0.6;
-    this.controls.maxPolarAngle = 1.42;
-    this.controls.minAzimuthAngle = -1.15;
-    this.controls.maxAzimuthAngle = 1.45;
+    this.controls.minPolarAngle = 0.7;
+    this.controls.maxPolarAngle = 1.45;
+    this.controls.minAzimuthAngle = -2.3;
+    this.controls.maxAzimuthAngle = 1.2;
     // Vertical swipes keep scrolling the page on touch screens; horizontal drags rotate.
     canvas.style.touchAction = "pan-y";
     this.controls.addEventListener("start", this.handleInteract);
     this.placeCamera(this.camera.position);
 
     /* Lights -------------------------------------------------------- */
-    this.hemi = new HemisphereLight(0xcfd8e6, 0x1a2740, 1.15);
+    this.hemi = new HemisphereLight(0xdbe3ef, 0x24344f, 1.6);
     this.scene.add(this.hemi);
     this.scene.add(new AmbientLight(0xffffff, 0.18));
     this.sunLight = new DirectionalLight(0xfff1d6, 2);
@@ -677,10 +739,10 @@ export class BifacialScene {
     this.buildLogger(steel);
 
     /* Particles ----------------------------------------------------- */
-    this.direct = new ParticleStream(110, C.direct, 0.085, 0.95, 0.55);
-    this.ground = new ParticleStream(44, C.direct, 0.07, 0.42, 0.55);
-    this.reflected = new ParticleStream(80, C.reflected, 0.075, 0.85, 0.7);
-    this.scene.add(this.direct.points, this.ground.points, this.reflected.points);
+    this.direct = new ParticleStream(110, C.direct, 0.1, 0.95, 0.5, 0.14);
+    this.ground = new ParticleStream(44, C.direct, 0.08, 0.45, 0.5, 0.14);
+    this.reflected = new ParticleStream(80, C.reflected, 0.09, 0.9, 0.65, 0.2);
+    this.scene.add(this.direct.group, this.ground.group, this.reflected.group);
 
     /* Data links ---------------------------------------------------- */
     const frontPos = (out: Vector3) => this.frontSensor.getWorldPosition(out);
@@ -717,19 +779,25 @@ export class BifacialScene {
 
     /* Labels -------------------------------------------------------- */
     this.labels = {
-      front: makeLabel("Front POA sensor", "front"),
-      rear: makeLabel("Rear pyranometer · online", "online"),
-      virtual: makeLabel("Virtual rear sensor · RF", "virtual"),
-      met: makeLabel("Met station", "met"),
-      logger: makeLabel("Logger → Model B", "online"),
+      front: makeLabel("front", "Front POA sensor", "front"),
+      rear: makeLabel("rear", "Rear pyranometer · online", "online"),
+      virtual: makeLabel("virtual", "Virtual rear sensor · RF", "virtual"),
+      met: makeLabel("met", "Met station", "met"),
+      logger: makeLabel("logger", "Logger → Model B", "online"),
     };
     this.labelAnchors = { front: new Object3D(), rear: new Object3D(), virtual: new Object3D() };
     this.labelAnchors.front.add(this.labels.front.obj);
     this.labelAnchors.rear.add(this.labels.rear.obj);
     this.labelAnchors.virtual.add(this.labels.virtual.obj);
     this.scene.add(this.labelAnchors.front, this.labelAnchors.rear, this.labelAnchors.virtual);
-    this.labels.met.obj.position.set(this.metPoint.x, 2.95, this.metPoint.z);
-    this.labels.logger.obj.position.set(this.loggerPoint.x, 1.62, this.loggerPoint.z);
+    // Offsets are in label-heights (CSS2DObject.center), so stacking holds at any canvas size.
+    this.labels.front.obj.center.set(0.5, 1.2);
+    this.labels.rear.obj.center.set(0.5, -0.3);
+    this.labels.virtual.obj.center.set(0.5, -1.55);
+    this.labels.met.obj.center.set(0.5, 1.2);
+    this.labels.logger.obj.center.set(0.5, -0.4);
+    this.labels.met.obj.position.set(this.metPoint.x, 2.75, this.metPoint.z);
+    this.labels.logger.obj.position.set(this.loggerPoint.x, 0.25, this.loggerPoint.z + 0.2);
     this.scene.add(this.labels.met.obj, this.labels.logger.obj);
     this.applyModeLabels();
 
@@ -936,8 +1004,9 @@ export class BifacialScene {
   /* ---------------------------------------------------------------- */
 
   private placeCamera(out: Vector3) {
-    const aspect = this.camera.aspect || 1.5;
-    const radius = BASE_RADIUS * Math.pow(Math.max(1, 1.5 / aspect), 0.85);
+    const aspect = this.camera.aspect || 1.52;
+    // Narrower canvases pull back just enough to keep the sun path and props in frame.
+    const radius = BASE_RADIUS * Math.pow(Math.max(1, 1.52 / aspect), 0.7);
     out.set(
       DEFAULT_TARGET.x + radius * Math.sin(DEFAULT_POLAR) * Math.sin(DEFAULT_AZIMUTH),
       DEFAULT_TARGET.y + radius * Math.cos(DEFAULT_POLAR),
@@ -974,8 +1043,8 @@ export class BifacialScene {
     sunDisplayPosition(angle, this.sunPos);
     this.sun.position.copy(this.sunPos);
     this.sunLight.position.copy(this.sunPos);
-    this.sunLight.intensity = 0.35 + 2.3 * front01;
-    this.hemi.intensity = 0.9 + 0.45 * front01;
+    this.sunLight.intensity = 0.6 + 2.6 * front01;
+    this.hemi.intensity = 1.35 + 0.5 * front01;
     this.sunHaloMats[0].opacity = 0.05 + 0.13 * front01;
     this.sunHaloMats[1].opacity = 0.02 + 0.06 * front01;
     this.tracker.rotation.z = Math.max(-TRACK_LIMIT, Math.min(TRACK_LIMIT, angle));
@@ -989,7 +1058,14 @@ export class BifacialScene {
     const cloudiness = clamp01(((clearPoa - frame.front) / Math.max(1, clearPoa)) * 1.4 - 0.2);
     this.cloud.visible = cloudiness > 0.02;
     this.cloudMat.opacity = 0.9 * cloudiness;
-    this.cloud.position.set(this.sunPos.x + 0.35, this.sunPos.y - 0.1, this.sunPos.z + 0.9);
+    // Sit on the sun-to-camera line, a little off-centre, so it covers the sun from any view.
+    if (this.cloud.visible) {
+      const toCam = this.v2.copy(this.camera.position).sub(this.sunPos).normalize();
+      this.cloud.position.copy(this.sunPos).addScaledVector(toCam, 1.3);
+      this.cloud.position.y -= 0.12;
+      this.cloud.quaternion.copy(this.camera.quaternion);
+      this.cloud.translateX(0.28);
+    }
 
     /* Light particles ----------------------------------------------- */
     const dir = this.sunDir;
@@ -1062,10 +1138,10 @@ export class BifacialScene {
 
     /* Labels -------------------------------------------------------- */
     this.frontSensor.getWorldPosition(v);
-    this.labelAnchors.front.position.set(v.x, v.y + 0.5, v.z + 0.1);
+    this.labelAnchors.front.position.set(v.x, v.y + 0.22, v.z);
     this.rearSensor.getWorldPosition(v);
-    this.labelAnchors.rear.position.set(v.x - 0.1, v.y - 0.5, v.z + 0.15);
-    this.labelAnchors.virtual.position.set(v.x - 0.1, v.y - 0.98, v.z + 0.15);
+    this.labelAnchors.rear.position.set(v.x, v.y - 0.36, v.z);
+    this.labelAnchors.virtual.position.copy(this.labelAnchors.rear.position);
     this.labels.virtual.el.style.opacity = String(mix);
     this.labels.virtual.obj.visible = mix > 0.02;
 

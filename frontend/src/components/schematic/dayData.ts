@@ -14,8 +14,14 @@ export interface DayFrame {
 }
 
 export const DAYS = [
-  { date: "2020-07-01", short: "1 Jul · clear", label: "1 Jul 2020, clear sky", dayOfYear: 183 },
-  { date: "2020-07-02", short: "2 Jul · midday cloud", label: "2 Jul 2020, cloud from late morning", dayOfYear: 184 },
+  { date: "2020-07-01", short: "1 Jul · clear", display: "1 Jul 2020", label: "1 Jul 2020, clear sky", dayOfYear: 183 },
+  {
+    date: "2020-07-02",
+    short: "2 Jul · midday cloud",
+    display: "2 Jul 2020",
+    label: "2 Jul 2020, cloud from late morning",
+    dayOfYear: 184,
+  },
 ] as const;
 
 export function pointHour(ts: string): number {

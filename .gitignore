@@ -1,12 +1,11 @@
 # Local configuration and secrets
 .env
 .env.*
-!.env.example
-!.env.*.example
 
 # Python
 __pycache__/
-*.py[cod]
+*.pyc
+*.py[od]
 .venv/
 venv/
 .pytest_cache/
