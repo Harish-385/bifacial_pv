@@ -27,7 +27,7 @@ import {
   TOOLTIP_PROPS,
 } from "../components/chartTheme";
 
-const OUTAGE_ORDER = ["15min", "1h", "3h", "6h", "1day", "7days"];
+const OUTAGE_ORDER = ["15min", "1h", "3h", "6h", "1day", "7days", "14days", "30days", "60days", "90days"];
 
 /* Bar order is the validated adjacency order: gray, orange, violet, teal. */
 const METHODS: Array<{ key: string; name: string; color: string }> = [

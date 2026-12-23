@@ -1,0 +1,17 @@
+{
+  "source_sha256": "a3b7630e53caa6e7b0c6fb1f78abbd6b7562538f6cb41893c57a68d9d356f67d",
+  "pandas": "2.3.1",
+  "numpy": "2.5.5",
+  "raw_rows": 55084,
+  "front_at_least_100": 20300,
+  "positive_power_after_front_filter": 19297,
+  "excluded_before_start": 803,
+  "model_start": "2019-07-01",
+  "test_start": "2020-07-01",
+  "model_rows": 18494,
+  "split_counts": {
+    "train": 12530,
+    "test": 5964
+  },
+  "reference_check": "Exact match across 16 columns"
+}

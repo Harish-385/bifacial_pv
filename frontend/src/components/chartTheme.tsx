@@ -123,6 +123,11 @@ export const FEATURE_LABELS: Record<string, string> = {
   module_C: "Module temperature",
   hour_decimal: "Hour of day",
   day_of_year: "Day of year",
+  albedo: "Ground albedo",
+  ghi: "Global horizontal (GHI)",
+  dhi: "Diffuse horizontal (DHI)",
+  dni: "Direct normal (DNI)",
+  diffuse_fraction: "Diffuse fraction",
 };
 
 export const OUTAGE_LABELS: Record<string, string> = {
@@ -132,4 +137,8 @@ export const OUTAGE_LABELS: Record<string, string> = {
   "6h": "6 h",
   "1day": "1 day",
   "7days": "7 days",
+  "14days": "14 days",
+  "30days": "30 days",
+  "60days": "60 days",
+  "90days": "90 days",
 };

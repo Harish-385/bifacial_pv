@@ -1,0 +1,17 @@
+{
+  "source": "https://doi.org/10.21948/1787805",
+  "reference": "BEST September 2022 manual, Tables 1 and 3",
+  "location": "Golden, Colorado, USA",
+  "latitude": 39.7398341,
+  "longitude": -105.1727827,
+  "row": 9,
+  "module_type": "bifacial",
+  "module_model": null,
+  "module_count": 20,
+  "row_capacity_kwp": 7.701,
+  "bifaciality": 0.87,
+  "tracking": "single-axis with backtracking",
+  "axis_height_m": 1.5,
+  "ground_coverage_ratio": 0.35,
+  "row_pitch_m": null
+}

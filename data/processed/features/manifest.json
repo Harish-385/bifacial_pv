@@ -1,0 +1,66 @@
+{
+  "site": {
+    "source": "https://doi.org/10.21948/1787805",
+    "reference": "BEST September 2022 manual, Tables 1 and 3",
+    "location": "Golden, Colorado, USA",
+    "latitude": 39.7398341,
+    "longitude": -105.1727827,
+    "row": 9,
+    "module_type": "bifacial",
+    "module_model": null,
+    "module_count": 20,
+    "row_capacity_kwp": 7.701,
+    "bifaciality": 0.87,
+    "tracking": "single-axis with backtracking",
+    "axis_height_m": 1.5,
+    "ground_coverage_ratio": 0.35,
+    "row_pitch_m": null
+  },
+  "features": {
+    "baseline": [
+      "front_W_m2",
+      "module_C",
+      "srrl_air_C",
+      "srrl_wind_m_s",
+      "zenith",
+      "azimuth",
+      "hour_decimal",
+      "day_of_year"
+    ],
+    "enhanced": [
+      "front_W_m2",
+      "module_C",
+      "srrl_air_C",
+      "srrl_wind_m_s",
+      "zenith",
+      "azimuth",
+      "hour_decimal",
+      "day_of_year",
+      "albedo",
+      "ghi",
+      "dhi",
+      "dni",
+      "diffuse_fraction"
+    ]
+  },
+  "targets": [
+    "rear_W_m2",
+    "dc_power_kW"
+  ],
+  "metadata": [
+    "timestamp",
+    "split"
+  ],
+  "source_sha256": "a3b7630e53caa6e7b0c6fb1f78abbd6b7562538f6cb41893c57a68d9d356f67d",
+  "split_counts": {
+    "train": 12530,
+    "test": 5964
+  },
+  "pvlib": "0.16.2",
+  "adjustments": {
+    "albedo_clipped": 1,
+    "fraction_clipped": 1240,
+    "low_ghi": 1
+  },
+  "policy": "Bound albedo and DHI/GHI to [0,1]. For GHI below 10 W/m2 use the preceding 15-minute fraction within the same split."
+}

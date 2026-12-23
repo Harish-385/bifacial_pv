@@ -1,0 +1,14 @@
+{
+  "algorithm": "XGBoost",
+  "features": [
+    "front_W_m2",
+    "module_C",
+    "srrl_air_C",
+    "srrl_wind_m_s",
+    "zenith",
+    "azimuth",
+    "hour_decimal",
+    "day_of_year"
+  ],
+  "device": "cuda:0"
+}

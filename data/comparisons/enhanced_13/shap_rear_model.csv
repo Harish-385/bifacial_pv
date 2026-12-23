@@ -1,0 +1,14 @@
+feature,mean_abs_shap_rear_model
+front_W_m2,14.971388
+ghi,11.412812
+albedo,10.333151
+zenith,4.528538
+dhi,4.352366
+hour_decimal,4.347432
+day_of_year,1.8661504
+azimuth,1.671422
+srrl_air_C,1.6150401
+diffuse_fraction,1.4987344
+dni,0.95088
+module_C,0.60249853
+srrl_wind_m_s,0.5739544

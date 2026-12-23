@@ -90,7 +90,8 @@ function PowerTooltip({
         borderRadius: 10,
         padding: "0.65rem 0.85rem",
         fontSize: 13,
-        minWidth: 260,
+        minWidth: 210,
+        maxWidth: "calc(100vw - 32px)",
         boxShadow: "0 8px 24px rgba(15, 23, 42, 0.10)",
       }}
     >

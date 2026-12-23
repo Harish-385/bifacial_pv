@@ -1,0 +1,29 @@
+{
+  "selected_feature_set": "enhanced_13",
+  "selected_rear_experiment": "Exp7_XGBoost_Enhanced13",
+  "rear_models": {
+    "Exp1_ConstRatio_1f": "models\\baseline_8\\rear_const_ratio.joblib",
+    "Exp2_LinearReg_Baseline8": "models\\baseline_8\\rear_linear_regression.joblib",
+    "Exp3_RandomForest_Baseline8": "models\\baseline_8\\rear_random_forest.joblib",
+    "Exp4_XGBoost_Baseline8": "models\\baseline_8\\rear_xgboost.json",
+    "Exp5_LinearReg_Enhanced13": "models\\enhanced_13\\rear_linear_regression.joblib",
+    "Exp6_RandomForest_Enhanced13": "models\\enhanced_13\\rear_random_forest.joblib",
+    "Exp7_XGBoost_Enhanced13": "models\\enhanced_13\\rear_xgboost.json"
+  },
+  "stage2_models": {
+    "baseline_8": {
+      "power_model_A": "models\\baseline_8\\power_model_A.json",
+      "power_model_B": "models\\baseline_8\\power_model_B.json",
+      "power_model_C2": "models\\baseline_8\\power_model_C2.json",
+      "conformal_scale_model": "models\\baseline_8\\conformal_scale_model.json",
+      "conformal_calibrator": "models\\baseline_8\\conformal_calibrator.joblib"
+    },
+    "enhanced_13": {
+      "power_model_A": "models\\enhanced_13\\power_model_A.json",
+      "power_model_B": "models\\enhanced_13\\power_model_B.json",
+      "power_model_C2": "models\\enhanced_13\\power_model_C2.json",
+      "conformal_scale_model": "models\\enhanced_13\\conformal_scale_model.json",
+      "conformal_calibrator": "models\\enhanced_13\\conformal_calibrator.joblib"
+    }
+  }
+}

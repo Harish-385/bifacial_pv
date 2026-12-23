@@ -71,10 +71,12 @@
 html {
   scroll-behavior: smooth;
   scrollbar-color: var(--border-strong) transparent;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
+  overflow-x: clip;
   font-family: var(--font-sans);
   font-size: 16px;
   background-color: var(--page);
@@ -1591,7 +1593,9 @@ input[type="range"] {
 /* ---------------- Tables ---------------- */
 .table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 table.data-table {
@@ -1820,14 +1824,117 @@ table.data-table tbody tr:last-child td {
 }
 
 @media (max-width: 640px) {
+  .navbar-inner {
+    padding: 0.65rem 1rem;
+  }
+
+  .brand {
+    font-size: 0.92rem;
+    gap: 0.55rem;
+  }
+
+  .brand-sub {
+    font-size: 0.62rem;
+  }
+
   .hero-section {
-    padding: 3rem 1.15rem 3.25rem;
+    padding: 2.5rem 1rem 2.75rem;
+  }
+
+  .hero-visual-card {
+    padding: 1rem;
   }
 
   .landing-section,
   .page-container {
-    padding-left: 1.15rem;
-    padding-right: 1.15rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+    padding-top: 1.35rem;
+  }
+
+  .page-title {
+    font-size: 1.38rem;
+  }
+
+  .page-subtitle {
+    font-size: 0.88rem;
+  }
+
+  .header-actions {
+    width: 100%;
+  }
+
+  .header-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .card {
+    padding: 1rem;
+    border-radius: 12px;
+  }
+
+  .kpi-value {
+    font-size: 1.45rem;
+  }
+
+  .grid-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .controls-bar {
+    padding: 0.85rem 1rem;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .control-group {
+    width: 100%;
+  }
+
+  .control-group .date-input {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+
+  .segmented {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .segmented button {
+    flex: 1 1 auto;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .segmented.schem-days {
+    overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .schem-timeline {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+
+  .schem-clock {
+    min-width: 4.4em;
+    font-size: 0.78rem;
+  }
+
+  .mode-toggle {
+    width: 100%;
+  }
+
+  .mode-toggle button {
+    flex: 1;
+  }
+
+  input[type="range"] {
+    width: 100%;
   }
 
   .pipeline {
@@ -1851,6 +1958,15 @@ table.data-table tbody tr:last-child td {
     flex-direction: column;
   }
 
+  .arch-flow {
+    flex-direction: column;
+  }
+
+  .arch-node {
+    flex: none;
+    width: 100%;
+  }
+
   .arch-arrow {
     display: none;
   }
@@ -1862,7 +1978,11 @@ table.data-table tbody tr:last-child td {
   }
 
   .cta-banner {
-    padding: 1.6rem 1.4rem;
+    padding: 1.4rem 1.15rem;
+  }
+
+  .app-footer {
+    padding: 0.9rem 1rem;
   }
 }
 
