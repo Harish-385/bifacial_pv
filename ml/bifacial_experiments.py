@@ -695,25 +695,11 @@ def main() -> None:
     # Save primary artifacts in outdir (compatible with backend/seed/seed.py)
     frames = win_pipe["_frames"]
     frames["prop_df"].to_csv(outdir / "error_propagation_bias.csv", index=False)
-    frames["out_raw"].to_csv(outdir / "outage_raw.csv", index=False)
     frames["out_summ"].to_csv(outdir / "outage_summary.csv")
-    frames["out_by_season"].to_csv(outdir / "outage_by_season.csv")
     frames["shap_rear"].to_csv(outdir / "shap_rear_model.csv", index=False)
     frames["shap_power"].to_csv(outdir / "shap_power_model.csv", index=False)
     frames["test_predictions"].to_csv(outdir / "test_predictions.csv", index=False)
     (outdir / "results.json").write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
-
-    # Also save baseline_8 and enhanced_13 specific CSVs in outdir/comparisons/ for charts & audit
-    comp_dir = outdir / "comparisons"
-    comp_dir.mkdir(exist_ok=True)
-    for label, p in [("baseline_8", pipe_base), ("enhanced_13", pipe_enh)]:
-        sub = comp_dir / label
-        sub.mkdir(exist_ok=True)
-        p["_frames"]["out_summ"].to_csv(sub / "outage_summary.csv")
-        p["_frames"]["out_by_season"].to_csv(sub / "outage_by_season.csv")
-        p["_frames"]["shap_rear"].to_csv(sub / "shap_rear_model.csv", index=False)
-        p["_frames"]["shap_power"].to_csv(sub / "shap_power_model.csv", index=False)
-        p["_frames"]["test_predictions"].to_csv(sub / "test_predictions.csv", index=False)
 
     # Save model manifest
     model_manifest = {
